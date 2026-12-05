@@ -6,7 +6,7 @@ import {
   Play,
   SlidersHorizontal
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useCameras } from "../hooks/useCameras";
 import { useDetections } from "../hooks/useDetections";
@@ -23,14 +23,14 @@ import {
 import type { SystemStatusState } from "../types/system";
 import {
   type ActiveAlertSummary,
+  type AutoSwitchTrackerState,
   deriveActiveFodByCamera,
+  evaluateAutoSwitchState,
   formatConfidencePercent,
   formatShortCameraCode,
   getCameraCardHighlight,
   getCameraStatusBadge,
   getConnectionBadgeState,
-  pickHighestConfidenceFodCameraId,
-  resolveFeaturedCameraId,
   resolveModelLabel
 } from "../utils/monitoringLogic";
 import { AppHeader } from "./AppHeader";
@@ -58,8 +58,12 @@ export function MonitoringPage({ status, onBackToStart }: MonitoringPageProps) {
       : null;
   const detections = useDetections(backendOnline, detectionTrigger);
 
-  const [manualCameraId, setManualCameraId] = useState<string | null>(null);
-  const [manualOverride, setManualOverride] = useState(false);
+  const [autoSwitchEnabled, setAutoSwitchEnabled] = useState(true);
+  const [switchState, setSwitchState] = useState<AutoSwitchTrackerState>({
+    featuredCameraId: null,
+    fodFirstSeenAt: {},
+    middleNoDetectionSince: null
+  });
   const [setupOpen, setSetupOpen] = useState(false);
 
   const [acknowledging, setAcknowledging] = useState(false);
@@ -135,30 +139,42 @@ export function MonitoringPage({ status, onBackToStart }: MonitoringPageProps) {
     [data?.active_fod_by_camera, activeAlertSummaries]
   );
 
-  const highestFodCameraId = useMemo(
-    () => pickHighestConfidenceFodCameraId(registry.cameras, fodConfidenceByCamera),
-    [registry.cameras, fodConfidenceByCamera]
-  );
-
-  // When a new FOD camera takes highest priority (or FOD clears), release manual override
-  // so the highest-confidence FOD camera smoothly moves into the center viewport.
-  const prevHighestFodCameraRef = useRef<string | null>(null);
   useEffect(() => {
-    if (highestFodCameraId !== prevHighestFodCameraRef.current) {
-      prevHighestFodCameraRef.current = highestFodCameraId;
-      setManualOverride(false);
-      if (highestFodCameraId !== null) {
-        setManualCameraId(highestFodCameraId);
-      }
-    }
-  }, [highestFodCameraId]);
+    setSwitchState((current) =>
+      evaluateAutoSwitchState({
+        state: current,
+        cameras: registry.cameras,
+        fodConfidenceByCamera,
+        autoSwitchEnabled,
+        now: Date.now()
+      })
+    );
+  }, [registry.cameras, fodConfidenceByCamera, autoSwitchEnabled]);
 
-  const featuredCameraId = resolveFeaturedCameraId({
-    cameras: registry.cameras,
-    fodConfidenceByCamera,
-    manualCameraId,
-    manualOverride
-  });
+  const hasAnyFod = Object.keys(fodConfidenceByCamera).length > 0;
+  useEffect(() => {
+    if (!autoSwitchEnabled || !hasAnyFod || registry.cameras.length === 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSwitchState((current) =>
+        evaluateAutoSwitchState({
+          state: current,
+          cameras: registry.cameras,
+          fodConfidenceByCamera,
+          autoSwitchEnabled,
+          now: Date.now()
+        })
+      );
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [autoSwitchEnabled, hasAnyFod, registry.cameras, fodConfidenceByCamera]);
+
+  const featuredCameraId =
+    switchState.featuredCameraId &&
+    registry.cameras.some((camera) => camera.id === switchState.featuredCameraId)
+      ? switchState.featuredCameraId
+      : (registry.cameras[0]?.id ?? null);
 
   const featuredIndex = registry.cameras.findIndex(
     (camera) => camera.id === featuredCameraId
@@ -268,8 +284,12 @@ export function MonitoringPage({ status, onBackToStart }: MonitoringPageProps) {
   }
 
   function handleSelectCamera(cameraId: string) {
-    setManualCameraId(cameraId);
-    setManualOverride(true);
+    setSwitchState((current) => ({
+      ...current,
+      featuredCameraId: cameraId,
+      middleNoDetectionSince:
+        fodConfidenceByCamera[cameraId] !== undefined ? null : Date.now()
+    }));
   }
 
   return (
@@ -288,6 +308,30 @@ export function MonitoringPage({ status, onBackToStart }: MonitoringPageProps) {
               <span className="status-pill-dot" aria-hidden="true" />
               {connectionBadge.label}
             </span>
+
+            <div
+              className="switch-mode-toggle"
+              role="group"
+              aria-label="Center camera switching mode"
+              title="Auto switches after 2.5s detection once center is clear for 5s; Manual locks switching to card clicks"
+            >
+              <button
+                type="button"
+                className={`switch-mode-option ${autoSwitchEnabled ? "is-active" : ""}`}
+                aria-pressed={autoSwitchEnabled}
+                onClick={() => setAutoSwitchEnabled(true)}
+              >
+                Auto
+              </button>
+              <button
+                type="button"
+                className={`switch-mode-option ${!autoSwitchEnabled ? "is-active" : ""}`}
+                aria-pressed={!autoSwitchEnabled}
+                onClick={() => setAutoSwitchEnabled(false)}
+              >
+                Manual
+              </button>
+            </div>
 
             <button
               type="button"

@@ -61,6 +61,111 @@ export function pickHighestConfidenceFodCameraId(
   return bestCameraId;
 }
 
+export const AUTO_SWITCH_DETECTION_HOLD_MS = 2500;
+export const MIDDLE_CLEAR_HOLD_MS = 5000;
+
+export interface AutoSwitchTrackerState {
+  featuredCameraId: string | null;
+  fodFirstSeenAt: Record<string, number>;
+  middleNoDetectionSince: number | null;
+}
+
+export function evaluateAutoSwitchState(params: {
+  state: AutoSwitchTrackerState;
+  cameras: Pick<CameraRecord, "id">[];
+  fodConfidenceByCamera: Record<string, number>;
+  autoSwitchEnabled: boolean;
+  now: number;
+  detectionHoldMs?: number;
+  middleClearHoldMs?: number;
+}): AutoSwitchTrackerState {
+  const {
+    state,
+    cameras,
+    fodConfidenceByCamera,
+    autoSwitchEnabled,
+    now,
+    detectionHoldMs = AUTO_SWITCH_DETECTION_HOLD_MS,
+    middleClearHoldMs = MIDDLE_CLEAR_HOLD_MS
+  } = params;
+
+  if (cameras.length === 0) {
+    return {
+      featuredCameraId: null,
+      fodFirstSeenAt: {},
+      middleNoDetectionSince: null
+    };
+  }
+
+  const hasCamera = (id: string | null) =>
+    id !== null && cameras.some((camera) => camera.id === id);
+
+  const currentFeatured = hasCamera(state.featuredCameraId)
+    ? state.featuredCameraId!
+    : cameras[0].id;
+
+  const nextFodFirstSeenAt: Record<string, number> = {};
+  for (const camera of cameras) {
+    if (fodConfidenceByCamera[camera.id] !== undefined) {
+      nextFodFirstSeenAt[camera.id] = state.fodFirstSeenAt[camera.id] ?? now;
+    }
+  }
+
+  const currentHasDetection = fodConfidenceByCamera[currentFeatured] !== undefined;
+  const middleNoDetectionSince = currentHasDetection
+    ? null
+    : hasCamera(state.featuredCameraId)
+      ? (state.middleNoDetectionSince ?? now)
+      : now;
+
+  if (!autoSwitchEnabled || middleNoDetectionSince === null) {
+    return {
+      featuredCameraId: currentFeatured,
+      fodFirstSeenAt: nextFodFirstSeenAt,
+      middleNoDetectionSince
+    };
+  }
+
+  if (now - middleNoDetectionSince < middleClearHoldMs) {
+    return {
+      featuredCameraId: currentFeatured,
+      fodFirstSeenAt: nextFodFirstSeenAt,
+      middleNoDetectionSince
+    };
+  }
+
+  let bestCandidateId: string | null = null;
+  let bestConfidence = -1;
+  for (const camera of cameras) {
+    if (camera.id === currentFeatured) continue;
+    const confidence = fodConfidenceByCamera[camera.id];
+    const firstSeen = nextFodFirstSeenAt[camera.id];
+    if (
+      confidence !== undefined &&
+      firstSeen !== undefined &&
+      now - firstSeen >= detectionHoldMs &&
+      confidence > bestConfidence
+    ) {
+      bestConfidence = confidence;
+      bestCandidateId = camera.id;
+    }
+  }
+
+  if (bestCandidateId !== null) {
+    return {
+      featuredCameraId: bestCandidateId,
+      fodFirstSeenAt: nextFodFirstSeenAt,
+      middleNoDetectionSince: null
+    };
+  }
+
+  return {
+    featuredCameraId: currentFeatured,
+    fodFirstSeenAt: nextFodFirstSeenAt,
+    middleNoDetectionSince
+  };
+}
+
 export function resolveFeaturedCameraId(params: {
   cameras: Pick<CameraRecord, "id">[];
   fodConfidenceByCamera: Record<string, number>;

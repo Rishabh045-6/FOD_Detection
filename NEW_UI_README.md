@@ -30,10 +30,12 @@ The previous single-page dashboard has been redesigned into two non-scrollable d
   - **Detection metrics**: Displays real `Total detections` and up to the last 3 confirmed FOD detection confidence percentages (`FOD 1`–`FOD 3`) with camera names when available, or `"No detections yet"` when empty.
   - **Alerts**: Combines live `fod.detected` WebSocket events and active `GET /api/v1/detections?status=ACTIVE` records. Shows `"Foreign object detected"`, camera name, timestamp, and an **Acknowledge** button (`POST /api/v1/detections/{id}/acknowledge`), or truthful `All clear` / `Checking alert status…` / `Reconnecting alerts…` / `Alert stream offline` states.
 
-### Automatic FOD Focus & Multi-Camera Yellow Highlighting (`frontend/src/utils/monitoringLogic.ts`)
-- **Single camera detecting FOD**: Automatically moves that camera smoothly into the center/featured viewer.
-- **Two or more cameras detecting FOD**: Automatically places the camera with the **highest FOD confidence** in the center/featured viewer and highlights all other FOD-detecting camera cards in **yellow** (`camera-thumb-card-secondary-fod` border, background tint, and `FOD · XX%` pill).
-- Clicking a thumbnail card manually lets an operator inspect that feed until a new FOD priority change occurs.
+### Automatic FOD Focus, Switching Mode Toggle & Yellow Highlighting (`frontend/src/utils/monitoringLogic.ts`)
+- **Top-right `Auto | Manual` toggle**: Allows switching between automatic stabilized FOD focus (`Auto`) and strictly manual camera selection (`Manual`, where clicking a card changes the center view and FOD never auto-switches).
+- **Stabilized Auto-switch rules (`evaluateAutoSwitchState`)**:
+  - A camera must sustain FOD detection continuously for at least **2.5 seconds** (`AUTO_SWITCH_DETECTION_HOLD_MS = 2500`) before becoming eligible to take the center view.
+  - Switching only occurs once the current center camera has had **no FOD detection for at least 5 seconds** (`MIDDLE_CLEAR_HOLD_MS = 5000`).
+  - When multiple eligible cameras detect FOD, the one with the **highest FOD confidence** takes the center view (once eligible), and all other FOD-detecting camera cards are highlighted in **yellow** (`camera-thumb-card-secondary-fod` border, background tint, and `FOD · XX%` pill).
 
 ---
 
@@ -73,7 +75,7 @@ To supply all real-time UI data without invented values and keep the existing ru
 ### Checks Run in Development Environment
 - `cd frontend && npm run typecheck`: passed (`tsc -b`)
 - `cd frontend && npm run build`: passed (`vite build`)
-- `cd frontend && node --test tests/monitoringLogic.test.ts`: 6/6 passed
+- `cd frontend && node --test tests/monitoringLogic.test.ts`: 8/8 passed
 - `python -m pytest -q backend/tests/unit backend/tests/regression`: 98/98 passed
 - ASGI endpoint smoke checks (`httpx.AsyncClient` with `httpx.ASGITransport`): verified `/api/v1/system/status`, `/api/v1/detections`, `/api/v1/detections/{id}/acknowledge`, `/api/v1/cameras`, and `/api/v1/cameras/{id}/model`
 
