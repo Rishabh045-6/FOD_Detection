@@ -32,6 +32,18 @@ def build_system_status_response(request: Request) -> SystemStatusResponse:
         for camera_id, model_status in runtime_statuses.model_statuses.items()
         if runtime_statuses.inference_status == "running" and model_status == "loaded"
     }
+    active_fod_by_camera: dict[str, float] = {}
+    if (
+        runtime_statuses.inference_status == "running"
+        and inference_engine is not None
+        and hasattr(inference_engine, "get_latest_result")
+    ):
+        for camera_id in runtime_statuses.camera_statuses:
+            result = inference_engine.get_latest_result(camera_id)
+            if result is not None and result.detections:
+                active_fod_by_camera[camera_id] = round(
+                    max(detection.confidence for detection in result.detections), 4
+                )
 
     def effective_total(camera_id: str, *, average: bool = False) -> float | None:
         capture_values = (
@@ -124,6 +136,7 @@ def build_system_status_response(request: Request) -> SystemStatusResponse:
             for camera_id in runtime_statuses.camera_statuses
         },
         total_confirmed_detections=snapshot.confirmed_detection_count,
+        active_fod_by_camera=active_fod_by_camera,
     )
 
 

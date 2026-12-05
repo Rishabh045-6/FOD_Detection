@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -44,3 +44,13 @@ def init_database(engine: Engine) -> None:
     from app.storage import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "sqlite":
+        with engine.begin() as connection:
+            columns = {
+                row[1]
+                for row in connection.execute(text("PRAGMA table_info(detections)")).fetchall()
+            }
+            if columns and "camera_id" not in columns:
+                connection.execute(
+                    text("ALTER TABLE detections ADD COLUMN camera_id VARCHAR(63)")
+                )

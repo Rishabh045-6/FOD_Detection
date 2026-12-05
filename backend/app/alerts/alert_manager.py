@@ -35,6 +35,8 @@ class AlertManager:
         detection: Detection,
         frame: FrameArray,
         timestamp: datetime,
+        camera_id: str | None = None,
+        camera_name: str | None = None,
     ) -> AlertRecord:
         existing = self._repository.get_detection(detection_id)
         if existing is not None or detection_id in self._created_detection_ids:
@@ -52,6 +54,7 @@ class AlertManager:
             event_timestamp=timestamp,
             detection=detection,
             evidence_path=evidence_path,
+            camera_id=camera_id,
         )
         self._created_detection_ids.add(detection_id)
         evidence_url = f"{self._api_prefix}/detections/{detection_id}/evidence"
@@ -63,6 +66,8 @@ class AlertManager:
                 confidence=detection.confidence,
                 bbox=BoundingBoxEventData.from_bbox(detection.bbox),
                 evidence_url=evidence_url,
+                camera_id=camera_id,
+                camera_name=camera_name or camera_id,
             ),
         )
         await self._websocket_manager.broadcast(event)

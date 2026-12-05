@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.detection.types import Detection
@@ -19,10 +19,12 @@ class DetectionRepository:
         event_timestamp: datetime,
         detection: Detection,
         evidence_path: str,
+        camera_id: str | None = None,
     ) -> DetectionRecord:
         record = DetectionRecord(
             id=detection_id,
             event_timestamp=event_timestamp,
+            camera_id=camera_id,
             class_id=detection.class_id,
             class_name=detection.class_name,
             confidence=detection.confidence,
@@ -40,6 +42,12 @@ class DetectionRepository:
 
     def get_detection(self, detection_id: str) -> DetectionRecord | None:
         return self.session.get(DetectionRecord, detection_id)
+
+    def count_detections(self, status: str | None = None) -> int:
+        statement = select(func.count()).select_from(DetectionRecord)
+        if status is not None:
+            statement = statement.where(DetectionRecord.status == status)
+        return int(self.session.scalar(statement) or 0)
 
     def list_detections(
         self,

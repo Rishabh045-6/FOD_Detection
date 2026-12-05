@@ -1,5 +1,5 @@
 import type { SystemStatusResponse } from "../types/system";
-import type { DetectionSummary } from "../types/detection";
+import type { DetectionListResponse, DetectionSummary } from "../types/detection";
 import type {
   CameraListResponse,
   CameraRecord,
@@ -11,8 +11,9 @@ const backendOrigin =
   `${window.location.protocol}//${window.location.hostname || "localhost"}:8000`;
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? `${backendOrigin}/api/v1`;
+
 export function cameraStreamUrl(cameraId: string) {
-  return `${API_BASE_URL}/cameras/${cameraId}/stream`;
+  return `${API_BASE_URL}/cameras/${encodeURIComponent(cameraId)}/stream`;
 }
 
 export async function fetchHealth() {
@@ -29,6 +30,22 @@ export async function fetchSystemStatus(): Promise<SystemStatusResponse> {
     throw new Error(`System status request failed: ${response.status}`);
   }
   return response.json() as Promise<SystemStatusResponse>;
+}
+
+export async function fetchDetections(params?: {
+  limit?: number;
+  offset?: number;
+  status?: string;
+}): Promise<DetectionListResponse> {
+  const search = new URLSearchParams();
+  if (params?.limit !== undefined) search.set("limit", String(params.limit));
+  if (params?.offset !== undefined) search.set("offset", String(params.offset));
+  if (params?.status) search.set("status", params.status);
+  const query = search.toString();
+  return getJson<DetectionListResponse>(
+    `/detections${query ? `?${query}` : ""}`,
+    "Detections"
+  );
 }
 
 export async function fetchCameras(): Promise<CameraListResponse> {
@@ -87,9 +104,12 @@ export function stopInference(): Promise<SystemStatusResponse> {
 }
 
 export async function acknowledgeDetection(detectionId: string): Promise<DetectionSummary> {
-  const response = await fetch(`${API_BASE_URL}/detections/${detectionId}/acknowledge`, {
-    method: "POST"
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/detections/${encodeURIComponent(detectionId)}/acknowledge`,
+    {
+      method: "POST"
+    }
+  );
   if (!response.ok) {
     throw new Error(`Acknowledge request failed: ${response.status}`);
   }

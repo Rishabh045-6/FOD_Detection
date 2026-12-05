@@ -11,6 +11,8 @@ export interface FodDetectedData {
   confidence: number;
   bbox: BoundingBoxEventData;
   evidence_url: string;
+  camera_id?: string | null;
+  camera_name?: string | null;
 }
 
 export interface FodAcknowledgedData {

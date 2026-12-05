@@ -43,6 +43,8 @@ class FodDetectedData(BaseModel):
     confidence: float
     bbox: BoundingBoxEventData
     evidence_url: str
+    camera_id: str | None = None
+    camera_name: str | None = None
 
 
 class FodAcknowledgedData(BaseModel):

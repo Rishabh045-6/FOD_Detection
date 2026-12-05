@@ -24,6 +24,7 @@ export interface SystemStatusResponse {
   total_latency_ms_by_camera: Record<string, number | null>;
   average_total_latency_ms_by_camera: Record<string, number | null>;
   total_confirmed_detections: number;
+  active_fod_by_camera?: Record<string, number>;
 }
 
 export interface SystemStatusState {

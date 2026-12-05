@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class HealthResponse(BaseModel):
@@ -35,3 +35,4 @@ class SystemStatusResponse(BaseModel):
     total_latency_ms_by_camera: dict[str, float | None]
     average_total_latency_ms_by_camera: dict[str, float | None]
     total_confirmed_detections: int
+    active_fod_by_camera: dict[str, float] = Field(default_factory=dict)

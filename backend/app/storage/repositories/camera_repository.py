@@ -30,6 +30,7 @@ class CameraRepository:
         rtsp_path: str,
         publisher_ip: str | None,
         seen_at: datetime | None = None,
+        default_model_id: str | None = None,
     ) -> tuple[CameraRegistration, bool]:
         now = seen_at or datetime.now(UTC)
         record = self.get(camera_id)
@@ -39,6 +40,7 @@ class CameraRepository:
                 id=camera_id,
                 rtsp_path=rtsp_path,
                 publisher_ip=publisher_ip,
+                selected_model_id=default_model_id,
                 discovered_at=now,
                 last_seen_at=now,
                 enabled=True,
@@ -59,6 +61,7 @@ class CameraRepository:
         rtsp_url: str,
         display_name: str,
         publisher_ip: str | None,
+        selected_model_id: str | None = None,
     ) -> CameraRegistration:
         now = datetime.now(UTC)
         record = CameraRegistration(
@@ -66,6 +69,7 @@ class CameraRepository:
             display_name=display_name,
             rtsp_path=rtsp_url,
             publisher_ip=publisher_ip,
+            selected_model_id=selected_model_id,
             discovered_at=now,
             last_seen_at=now,
             enabled=True,

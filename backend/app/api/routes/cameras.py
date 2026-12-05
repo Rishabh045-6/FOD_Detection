@@ -72,6 +72,15 @@ async def create_camera(payload: CameraCreateRequest, request: Request) -> Camer
     else:
         display_name = unquote(parsed.path.rstrip("/").rsplit("/", 1)[-1]) or parsed.hostname
         publisher_ip = parsed.hostname
+    catalog: ModelCatalog | None = getattr(request.app.state, "model_catalog", None)
+    configured_default = getattr(request.app.state.settings, "default_model_id", None)
+    default_model_id = (
+        configured_default
+        if configured_default
+        and catalog is not None
+        and catalog.get(configured_default) is not None
+        else None
+    )
     with request.app.state.session_factory() as session:
         repository = CameraRepository(session)
         records = repository.list_all()
@@ -85,13 +94,17 @@ async def create_camera(payload: CameraCreateRequest, request: Request) -> Camer
                 rtsp_url=source,
                 display_name=display_name or camera_id,
                 publisher_ip=publisher_ip,
+                selected_model_id=default_model_id,
             )
         except IntegrityError as exc:
             session.rollback()
             raise HTTPException(status_code=409, detail="camera is already registered") from exc
     try:
         get_runtime_controller(request.app).add_camera(
-            record.id, record.rtsp_path, source_override=record.rtsp_path
+            record.id,
+            record.rtsp_path,
+            selected_model_id=record.selected_model_id,
+            source_override=record.rtsp_path,
         )
     except Exception:
         with request.app.state.session_factory() as session:

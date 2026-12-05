@@ -13,6 +13,7 @@ class DetectionRecord(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     event_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    camera_id: Mapped[str | None] = mapped_column(String(63), nullable=True)
     class_id: Mapped[int] = mapped_column(Integer, nullable=False)
     class_name: Mapped[str] = mapped_column(String(128), nullable=False)
     confidence: Mapped[float] = mapped_column(Float, nullable=False)

@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -16,6 +16,7 @@ from app.schemas.detection import (
 )
 from app.storage.evidence_store import EvidenceStore
 from app.storage.models import DetectionRecord
+from app.storage.repositories.camera_repository import CameraRepository
 from app.storage.repositories.detection_repository import DetectionRepository
 
 router = APIRouter(prefix="/detections")
@@ -47,10 +48,13 @@ def list_detections(
     repository = DetectionRepository(session)
     try:
         records = repository.list_detections(limit=limit, offset=offset, status=status)
+        total = repository.count_detections(status=status)
+        camera_names = _load_camera_names(session)
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=500, detail="database query failed") from exc
     return DetectionListResponse(
-        items=[to_summary(record, request) for record in records],
+        items=[to_summary(record, request, camera_names) for record in records],
+        total=total,
         limit=limit,
         offset=offset,
     )
@@ -63,7 +67,8 @@ def get_detection(
     session: Session = Depends(get_db_session),
 ) -> DetectionDetailResponse:
     record = get_record_or_404(detection_id, session)
-    return to_detail(record, request)
+    camera_names = _load_camera_names(session)
+    return to_detail(record, request, camera_names)
 
 
 @router.get("/{detection_id}/evidence")
@@ -106,7 +111,8 @@ async def acknowledge_detection(
                 ),
             )
         )
-    return to_detail(record, request)
+    camera_names = _load_camera_names(session)
+    return to_detail(record, request, camera_names)
 
 
 def get_evidence_store(request: Request) -> EvidenceStore:
@@ -139,10 +145,30 @@ def get_record_or_404(detection_id: str, session: Session) -> DetectionRecord:
     return record
 
 
-def to_summary(record: DetectionRecord, request: Request) -> DetectionSummaryResponse:
+def _load_camera_names(session: Session) -> dict[str, str]:
+    try:
+        records = CameraRepository(session).list_all()
+        return {record.id: record.display_name or record.id for record in records}
+    except SQLAlchemyError:
+        return {}
+
+
+def to_summary(
+    record: DetectionRecord,
+    request: Request,
+    camera_names: Mapping[str, str] | None = None,
+) -> DetectionSummaryResponse:
+    camera_id = record.camera_id
+    camera_name = (
+        camera_names.get(camera_id, camera_id)
+        if camera_names is not None and camera_id is not None
+        else camera_id
+    )
     return DetectionSummaryResponse(
         id=record.id,
         timestamp=record.event_timestamp,
+        camera_id=camera_id,
+        camera_name=camera_name,
         class_name=record.class_name,
         confidence=record.confidence,
         status=record.status,
@@ -150,8 +176,12 @@ def to_summary(record: DetectionRecord, request: Request) -> DetectionSummaryRes
     )
 
 
-def to_detail(record: DetectionRecord, request: Request) -> DetectionDetailResponse:
-    summary = to_summary(record, request)
+def to_detail(
+    record: DetectionRecord,
+    request: Request,
+    camera_names: Mapping[str, str] | None = None,
+) -> DetectionDetailResponse:
+    summary = to_summary(record, request, camera_names)
     return DetectionDetailResponse(
         **summary.model_dump(),
         class_id=record.class_id,

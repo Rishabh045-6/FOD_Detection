@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
 import threading
 import time
-from dataclasses import dataclass
 
 from app.camera.frame_buffer import LatestFrameBuffer
+from app.camera.types import FrameArray
 from app.detection.types import Detection
 from app.detection.temporal_validator import TemporalValidator
 from app.inference.annotated_frame_store import AnnotatedFrame, LatestAnnotatedFrameStore
@@ -36,6 +39,9 @@ class RoundRobinInferenceEngine:
         temporal_validators: dict[str, TemporalValidator],
         frame_renderer: FrameRenderer | None = None,
         idle_backoff_seconds: float = 0.001,
+        on_confirmed_detections: (
+            Callable[[str, list[Detection], FrameArray, datetime], None] | None
+        ) = None,
     ) -> None:
         camera_ids = tuple(model_adapters)
         if not set(camera_ids).issubset(frame_buffers):
@@ -54,6 +60,7 @@ class RoundRobinInferenceEngine:
         self._temporal_validators = temporal_validators
         self._frame_renderer = frame_renderer or FrameRenderer()
         self._idle_backoff_seconds = max(0.0, idle_backoff_seconds)
+        self._on_confirmed_detections = on_confirmed_detections
 
         self._lock = threading.Lock()
         self._lane_lock = threading.RLock()
@@ -238,6 +245,16 @@ class RoundRobinInferenceEngine:
                     else None
                 ),
             )
+            if confirmed:
+                for _ in confirmed:
+                    self._performance_monitor.record_confirmed_detection()
+                if self._on_confirmed_detections is not None:
+                    self._on_confirmed_detections(
+                        camera_id,
+                        confirmed,
+                        annotated,
+                        packet.captured_at,
+                    )
         except Exception as exc:
             with self._lock:
                 self._last_error = f"{camera_id}: {exc}"

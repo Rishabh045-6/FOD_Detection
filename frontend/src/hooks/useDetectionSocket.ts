@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EVENTS_WS_URL } from "../services/websocket";
 import type { AlertEvent, FodDetectedData, FodDetectedEvent } from "../types/alert";
@@ -6,6 +6,7 @@ import type { AlertEvent, FodDetectedData, FodDetectedEvent } from "../types/ale
 interface DetectionSocketState {
   connected: boolean;
   latestAlert: FodDetectedEvent | null;
+  activeAlerts: FodDetectedEvent[];
   latestEvent: AlertEvent | null;
   error: string | null;
   clearLatestAlert: (detectionId: string) => void;
@@ -14,18 +15,22 @@ interface DetectionSocketState {
 const RECONNECT_MS = 2000;
 
 export function useDetectionSocket(enabled = true): DetectionSocketState {
-  const [state, setState] = useState<DetectionSocketState>({
-    connected: false,
-    latestAlert: null,
-    latestEvent: null,
-    error: null,
-    clearLatestAlert
-  });
+  const [connected, setConnected] = useState(false);
+  const [activeAlerts, setActiveAlerts] = useState<FodDetectedEvent[]>([]);
+  const [latestEvent, setLatestEvent] = useState<AlertEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const reconnectTimer = useRef<number | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
 
+  const clearLatestAlert = useCallback((detectionId: string) => {
+    setActiveAlerts((current) =>
+      current.filter((item) => item.data.detection_id !== detectionId)
+    );
+  }, []);
+
   useEffect(() => {
     if (!enabled) {
+      setConnected(false);
       return;
     }
     let closedByHook = false;
@@ -35,35 +40,39 @@ export function useDetectionSocket(enabled = true): DetectionSocketState {
       socketRef.current = socket;
 
       socket.onopen = () => {
-        setState((current) => ({ ...current, connected: true, error: null }));
+        setConnected(true);
+        setError(null);
       };
 
       socket.onmessage = (message) => {
         const event = JSON.parse(message.data) as AlertEvent;
-        setState((current) => ({
-          ...current,
-          latestEvent: event,
-          latestAlert:
-            event.type === "fod.detected"
-              ? (event as AlertEvent<FodDetectedData>)
-              : event.type === "fod.acknowledged" &&
-                  current.latestAlert?.data.detection_id ===
-                    (event.data as { detection_id?: string }).detection_id
-                ? null
-              : current.latestAlert
-        }));
+        setLatestEvent(event);
+
+        if (event.type === "fod.detected") {
+          const detectedEvent = event as AlertEvent<FodDetectedData>;
+          setActiveAlerts((current) => {
+            const withoutDup = current.filter(
+              (item) => item.data.detection_id !== detectedEvent.data.detection_id
+            );
+            return [detectedEvent, ...withoutDup];
+          });
+        } else if (event.type === "fod.acknowledged") {
+          const ackId = (event.data as { detection_id?: string }).detection_id;
+          if (ackId) {
+            setActiveAlerts((current) =>
+              current.filter((item) => item.data.detection_id !== ackId)
+            );
+          }
+        }
       };
 
       socket.onerror = () => {
-        setState((current) => ({
-          ...current,
-          connected: false,
-          error: "WebSocket event channel unavailable"
-        }));
+        setConnected(false);
+        setError("WebSocket event channel unavailable");
       };
 
       socket.onclose = () => {
-        setState((current) => ({ ...current, connected: false }));
+        setConnected(false);
         if (!closedByHook) {
           reconnectTimer.current = window.setTimeout(connect, RECONNECT_MS);
         }
@@ -81,13 +90,12 @@ export function useDetectionSocket(enabled = true): DetectionSocketState {
     };
   }, [enabled]);
 
-  return state;
-
-  function clearLatestAlert(detectionId: string) {
-    setState((current) => ({
-      ...current,
-      latestAlert:
-        current.latestAlert?.data.detection_id === detectionId ? null : current.latestAlert
-    }));
-  }
+  return {
+    connected,
+    latestAlert: activeAlerts[0] ?? null,
+    activeAlerts,
+    latestEvent,
+    error,
+    clearLatestAlert
+  };
 }

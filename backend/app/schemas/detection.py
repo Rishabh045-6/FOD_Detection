@@ -13,6 +13,8 @@ class BoundingBoxResponse(BaseModel):
 class DetectionSummaryResponse(BaseModel):
     id: str
     timestamp: datetime
+    camera_id: str | None = None
+    camera_name: str | None = None
     class_name: str
     confidence: float
     status: str
@@ -29,5 +31,6 @@ class DetectionDetailResponse(DetectionSummaryResponse):
 
 class DetectionListResponse(BaseModel):
     items: list[DetectionSummaryResponse]
+    total: int = 0
     limit: int
     offset: int

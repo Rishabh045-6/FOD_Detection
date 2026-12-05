@@ -1,17 +1,26 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 import threading
 from typing import Any
+from uuid import uuid4
 
 from fastapi import FastAPI
 
+from app.api.websocket.events import (
+    BoundingBoxEventData,
+    FodDetectedData,
+    make_event,
+)
 from app.camera import CameraManager, LatestFrameBuffer
 from app.camera.opencv_capture import configure_ffmpeg_capture_options
-from app.camera.types import CameraStatus
+from app.camera.types import CameraStatus, FrameArray
 from app.core.logging import get_logger
 from app.detection.temporal_validator import TemporalValidationConfig, TemporalValidator
+from app.detection.types import Detection
 from app.inference.annotated_frame_store import AnnotatedFrame, LatestAnnotatedFrameStore
 from app.inference.model_adapter import ModelAdapter
 from app.inference.model_catalog import ModelCatalog
@@ -20,6 +29,7 @@ from app.inference.postprocessor import PostProcessor
 from app.inference.renderer import FrameRenderer
 from app.inference.round_robin_engine import RoundRobinInferenceEngine
 from app.storage.repositories.camera_repository import CameraRepository
+from app.storage.repositories.detection_repository import DetectionRepository
 
 logger = get_logger(__name__)
 
@@ -442,7 +452,65 @@ class RuntimeController:
             frame_renderer=FrameRenderer(),
             temporal_validators={camera_id: self._new_validator() for camera_id in adapters},
             idle_backoff_seconds=self._settings.inference_idle_backoff_seconds,
+            on_confirmed_detections=self._handle_confirmed_detections,
         )
+
+    def _handle_confirmed_detections(
+        self,
+        camera_id: str,
+        detections: list[Detection],
+        frame: FrameArray,
+        timestamp: datetime,
+    ) -> None:
+        session_factory = getattr(self._app.state, "session_factory", None)
+        evidence_store = getattr(self._app.state, "evidence_store", None)
+        websocket_manager = getattr(self._app.state, "websocket_manager", None)
+        event_loop: asyncio.AbstractEventLoop | None = getattr(
+            self._app.state, "event_loop", None
+        )
+        if session_factory is None or evidence_store is None:
+            return
+        try:
+            with session_factory() as session:
+                camera_record = CameraRepository(session).get(camera_id)
+                camera_name = (
+                    camera_record.display_name or camera_id
+                    if camera_record is not None
+                    else camera_id
+                )
+                repository = DetectionRepository(session)
+                for detection in detections:
+                    detection_id = f"DET-{timestamp.strftime('%Y%m%d%H%M%S')}-{uuid4().hex[:8]}"
+                    evidence_path = evidence_store.save(detection_id, frame, timestamp)
+                    repository.create_detection(
+                        detection_id=detection_id,
+                        event_timestamp=timestamp,
+                        detection=detection,
+                        evidence_path=evidence_path,
+                        camera_id=camera_id,
+                    )
+                    if (
+                        websocket_manager is not None
+                        and event_loop is not None
+                        and not event_loop.is_closed()
+                    ):
+                        event = make_event(
+                            "fod.detected",
+                            FodDetectedData(
+                                detection_id=detection_id,
+                                class_name=detection.class_name,
+                                confidence=detection.confidence,
+                                bbox=BoundingBoxEventData.from_bbox(detection.bbox),
+                                evidence_url=f"/api/v1/detections/{detection_id}/evidence",
+                                camera_id=camera_id,
+                                camera_name=camera_name,
+                            ),
+                        )
+                        asyncio.run_coroutine_threadsafe(
+                            websocket_manager.broadcast(event), event_loop
+                        )
+        except Exception:
+            logger.exception("failed to persist or broadcast confirmed detection for %s", camera_id)
 
     def _new_validator(self) -> TemporalValidator:
         return TemporalValidator(

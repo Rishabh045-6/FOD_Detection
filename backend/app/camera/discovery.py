@@ -98,6 +98,7 @@ class MediaMtxDiscoveryService:
         self._suppressed_until_offline.intersection_update(ready_ids)
         now = datetime.now(UTC)
         controller = get_runtime_controller(self._app)
+        default_model_id = _resolve_default_model_id(self._app)
         discovered_now: set[str] = set()
         events: list[tuple[str, dict[str, Any]]] = []
         scan_warning: str | None = None
@@ -120,6 +121,7 @@ class MediaMtxDiscoveryService:
                     rtsp_path=path_name,
                     publisher_ip=publisher_ips.get(path_name),
                     seen_at=now,
+                    default_model_id=default_model_id,
                 )
                 existing[camera_id] = record
                 discovered_now.add(camera_id)
@@ -152,6 +154,14 @@ class MediaMtxDiscoveryService:
         url = f"{self._settings.mediamtx_api_url.rstrip('/')}{path}"
         with urlopen(url, timeout=2.0) as response:  # noqa: S310 - configured local service
             return json.load(response)
+
+
+def _resolve_default_model_id(app: FastAPI) -> str | None:
+    default_model_id = getattr(app.state.settings, "default_model_id", None)
+    catalog = getattr(app.state, "model_catalog", None)
+    if default_model_id and catalog is not None and catalog.get(default_model_id) is not None:
+        return default_model_id
+    return None
 
 
 def _has_h264(path_item: dict[str, Any]) -> bool:

@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.log_level)
     logger.info("application startup")
     app.state.settings = settings
+    app.state.event_loop = asyncio.get_running_loop()
     generated_engines = ensure_tensorrt_engines(
         source_paths=settings.model_source_paths,
         engine_paths=settings.model_engine_paths,
