@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  clampPanOffset,
+  clampZoomLevel,
   deriveActiveFodByCamera,
   getCameraCardHighlight,
   getCameraStatusBadge,
@@ -127,4 +129,19 @@ test("camera status badge and model label formatting reflect real state", () => 
     "Model 01"
   );
   assert.equal(resolveModelLabel(null, []), "Preview only");
+});
+
+test("zoom level and pan offsets clamp cleanly within viewport bounds", () => {
+  assert.equal(clampZoomLevel(0.25), 1);
+  assert.equal(clampZoomLevel(2.5), 2.5);
+  assert.equal(clampZoomLevel(8), 4);
+
+  assert.deepEqual(
+    clampPanOffset({ x: 120, y: -80 }, 1, { width: 800, height: 450 }),
+    { x: 0, y: 0 }
+  );
+  assert.deepEqual(
+    clampPanOffset({ x: 600, y: -500 }, 2, { width: 800, height: 400 }),
+    { x: 400, y: -200 }
+  );
 });

@@ -171,3 +171,29 @@ export function formatShortCameraCode(camera: Pick<CameraRecord, "id">, index: n
 export function formatConfidencePercent(confidence: number): string {
   return `${Math.round(confidence * 100)}%`;
 }
+
+export const ZOOM_MIN = 1;
+export const ZOOM_MAX = 4;
+export const ZOOM_STEP = 0.5;
+
+export function clampZoomLevel(zoom: number): number {
+  if (!Number.isFinite(zoom)) return ZOOM_MIN;
+  const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+  return Math.round(clamped * 100) / 100;
+}
+
+export function clampPanOffset(
+  pan: { x: number; y: number },
+  zoom: number,
+  viewport: { width: number; height: number }
+): { x: number; y: number } {
+  if (zoom <= ZOOM_MIN || viewport.width <= 0 || viewport.height <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const maxX = (viewport.width * (zoom - 1)) / 2;
+  const maxY = (viewport.height * (zoom - 1)) / 2;
+  return {
+    x: Math.min(maxX, Math.max(-maxX, pan.x)),
+    y: Math.min(maxY, Math.max(-maxY, pan.y))
+  };
+}

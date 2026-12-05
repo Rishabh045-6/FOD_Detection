@@ -370,6 +370,7 @@ export function MonitoringPage({ status, onBackToStart }: MonitoringPageProps) {
                       cameraStatus={featuredCameraStatus}
                       backendOnline={backendOnline}
                       shortCode={formatShortCameraCode(featuredCamera, featuredIndex)}
+                      enableZoom
                     />
                   </div>
                 </>

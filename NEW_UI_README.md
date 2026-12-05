@@ -23,6 +23,7 @@ The previous single-page dashboard has been redesigned into two non-scrollable d
   - Removed the manual **Start/Stop cameras** UI button because `start_live_runtime` auto-starts discovered cameras automatically (backend `/runtime/camera/*` endpoints remain intact).
 - **Main Left Column**:
   - **Featured camera viewer**: Displays the selected camera's name, hostname, active FOD pill (when detecting), assigned model badge, and live status badge over its annotated MJPEG stream (`CameraFeedView.tsx`), with a smooth transition when switching cameras.
+  - **Middle camera zoom & pan (`enableZoom`)**: Supports floating bottom-right zoom controls (`1.0×`–`4.0×`, plus reset), mouse-wheel zoom, double-click `1×`/`2×` toggle, and clamped click-and-drag panning while zoomed in (auto-resets on camera switch).
   - **Selectable camera strip (`Camera feeds`)**: Shows independent feed cards underneath the main viewer. Clicking any card displays it in the main viewer and highlights the selected card in dark green.
   - **Camera & model management (`CameraSetupModal.tsx`)**: Accessible via the **Camera setup** button in the `Camera feeds` header row to add, rename, assign models to, or remove cameras without cluttering the monitoring layout.
 - **Right Column**:
@@ -72,7 +73,7 @@ To supply all real-time UI data without invented values and keep the existing ru
 ### Checks Run in Development Environment
 - `cd frontend && npm run typecheck`: passed (`tsc -b`)
 - `cd frontend && npm run build`: passed (`vite build`)
-- `cd frontend && node --test tests/monitoringLogic.test.ts`: 5/5 passed
+- `cd frontend && node --test tests/monitoringLogic.test.ts`: 6/6 passed
 - `python -m pytest -q backend/tests/unit backend/tests/regression`: 98/98 passed
 - ASGI endpoint smoke checks (`httpx.AsyncClient` with `httpx.ASGITransport`): verified `/api/v1/system/status`, `/api/v1/detections`, `/api/v1/detections/{id}/acknowledge`, `/api/v1/cameras`, and `/api/v1/cameras/{id}/model`
 

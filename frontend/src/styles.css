@@ -604,8 +604,34 @@ p {
 .camera-feed-viewport {
   aspect-ratio: 16 / 9;
   background: #101914;
+  overflow: hidden;
   position: relative;
   width: 100%;
+}
+
+.camera-feed-zoomable {
+  user-select: none;
+}
+
+.camera-feed-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.camera-feed-dragging {
+  cursor: grabbing;
+}
+
+.camera-feed-zoom-layer {
+  height: 100%;
+  transform-origin: center center;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  width: 100%;
+  will-change: transform;
+}
+
+.camera-feed-zoom-layer.no-transition {
+  transition: none;
 }
 
 .camera-feed-image {
@@ -613,6 +639,58 @@ p {
   height: 100%;
   object-fit: cover;
   width: 100%;
+}
+
+.camera-zoom-controls {
+  align-items: center;
+  backdrop-filter: blur(8px);
+  background: rgba(15, 32, 23, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  bottom: 10px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  position: absolute;
+  right: 10px;
+  z-index: 3;
+}
+
+.camera-zoom-btn,
+.camera-zoom-level {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #f3f7f4;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.72rem;
+  font-weight: 650;
+  height: 26px;
+  justify-content: center;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.camera-zoom-btn {
+  width: 26px;
+}
+
+.camera-zoom-level {
+  font-variant-numeric: tabular-nums;
+  min-width: 38px;
+  padding: 0 6px;
+}
+
+.camera-zoom-btn:hover:not(:disabled),
+.camera-zoom-level:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.camera-zoom-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
 }
 
 .featured-camera-viewport .camera-feed-image {
