@@ -348,6 +348,7 @@ p {
 .preview-illustration {
   display: block;
   height: 100%;
+  object-fit: cover;
   width: 100%;
 }
 

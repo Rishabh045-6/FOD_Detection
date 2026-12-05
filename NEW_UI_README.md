@@ -12,7 +12,7 @@ The previous single-page dashboard has been redesigned into two non-scrollable d
 - **Header (`AppHeader.tsx`)**: Camera icon mark, `FOD Detection` title on the left, and live backend connection pill (`System connected`, `Checking system…`, or `System offline`) driven by `GET /api/v1/system/status`.
 - **Two-column hero**:
   - Left column: `FOREIGN OBJECT DEBRIS` eyebrow, `"A clearer view of your monitoring area"` headline, `"Monitor camera feeds and detect foreign objects in real time."` description, and dark green **Start Monitoring** CTA button.
-  - Right column: Dark forest-green detection preview card labeled `Detection preview`, `SAMPLE FEED`, `CAM 01 / TAXIWAY`, and `Illustrative footage`, displaying a vector taxiway placeholder with an example `FOD · 94%` box (clearly marked illustrative so it never implies an active live feed).
+  - Right column: Dark forest-green detection preview card labeled `Detection preview`, `SAMPLE FEED`, `CAM 01 / TAXIWAY`, and `Illustrative footage`, displaying the static sample detection preview image (`frontend/src/assets/detection-preview.jpg`) with an example `FOD · 94%` box (clearly marked as sample/illustrative footage).
 - **Footer**: `Foreign object debris monitoring`.
 
 ### Screen 2: Camera Monitoring Page (`frontend/src/components/MonitoringPage.tsx`)
@@ -60,7 +60,7 @@ To supply all real-time UI data without invented values and keep the existing ru
 ## 3. Changed & Added Files
 
 - **Frontend**:
-  - Added: `frontend/src/components/AppHeader.tsx`, `StartPage.tsx`, `MonitoringPage.tsx`, `CameraFeedView.tsx`, `CameraSetupModal.tsx`, `frontend/src/utils/monitoringLogic.ts`, `frontend/tests/monitoringLogic.test.ts`
+  - Added: `frontend/src/assets/detection-preview.jpg`, `frontend/src/components/AppHeader.tsx`, `StartPage.tsx`, `MonitoringPage.tsx`, `CameraFeedView.tsx`, `CameraSetupModal.tsx`, `frontend/src/utils/monitoringLogic.ts`, `frontend/tests/monitoringLogic.test.ts`
   - Modified: `frontend/index.html`, `frontend/src/App.tsx`, `frontend/src/styles.css`, `frontend/src/services/api.ts`, `frontend/src/hooks/useDetections.ts`, `frontend/src/hooks/useDetectionSocket.ts`, `frontend/src/types/alert.ts`, `frontend/src/types/detection.ts`, `frontend/src/types/system.ts`
 - **Backend**:
   - Added: `backend/tests/unit/test_fod_metrics_wiring.py`
